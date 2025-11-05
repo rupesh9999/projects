@@ -26,15 +26,23 @@ source ./variables.sh
 
 echo "=== Launching EC2 instance in $SOURCE_REGION ==="
 
-# Create security group
-SG_ID=$(aws ec2 create-security-group \
-    --group-name "$SECURITY_GROUP_NAME" \
-    --description "Security group for AMI Challenge" \
-    --region "$SOURCE_REGION" \
-    --query 'GroupId' \
-    --output text)
-
-echo "Created security group: $SG_ID"
+# Create security group (idempotent: reuse existing if already present)
+if SG_ID=$(aws ec2 create-security-group \
+        --group-name "$SECURITY_GROUP_NAME" \
+        --description "Security group for AMI Challenge" \
+        --region "$SOURCE_REGION" \
+        --query 'GroupId' \
+        --output text 2>/dev/null); then
+    echo "Created security group: $SG_ID"
+else
+    echo "Security group '$SECURITY_GROUP_NAME' already exists, retrieving GroupId..."
+    SG_ID=$(aws ec2 describe-security-groups \
+        --filters "Name=group-name,Values=$SECURITY_GROUP_NAME" \
+        --region "$SOURCE_REGION" \
+        --query 'SecurityGroups[0].GroupId' \
+        --output text)
+    echo "Using existing security group: $SG_ID"
+fi
 
 # Add rules to security group (allow SSH and HTTP)
 aws ec2 authorize-security-group-ingress \
@@ -42,14 +50,14 @@ aws ec2 authorize-security-group-ingress \
     --protocol tcp \
     --port 22 \
     --cidr 0.0.0.0/0 \
-    --region "$SOURCE_REGION"
+    --region "$SOURCE_REGION" || echo "SSH ingress rule may already exist for $SG_ID"
 
 aws ec2 authorize-security-group-ingress \
     --group-id "$SG_ID" \
     --protocol tcp \
     --port 80 \
     --cidr 0.0.0.0/0 \
-    --region "$SOURCE_REGION"
+    --region "$SOURCE_REGION" || echo "HTTP ingress rule may already exist for $SG_ID"
 
 # Launch EC2 instance
 INSTANCE_ID=$(aws ec2 run-instances \
@@ -148,8 +156,8 @@ chmod 644 /etc/group
 chmod 600 /etc/shadow
 chmod 600 /etc/gshadow
 
-# Restart SSH service
-systemctl restart sshd
+# Restart SSH service (Ubuntu uses 'ssh', but try both for portability)
+systemctl restart ssh || systemctl restart sshd || true
 
 echo "Software installation and security hardening completed!"
 EOF
