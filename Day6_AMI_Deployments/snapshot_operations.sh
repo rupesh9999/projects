@@ -17,6 +17,19 @@ if [ -z "$TARGET_INSTANCE_ID" ]; then
     exit 1
 fi
 
+# Check if source instance is terminated
+SOURCE_INSTANCE_STATE=$(aws ec2 describe-instances \
+    --instance-ids "$SOURCE_INSTANCE_ID" \
+    --region "$SOURCE_REGION" \
+    --query 'Reservations[0].Instances[0].State.Name' \
+    --output text)
+
+if [ "$SOURCE_INSTANCE_STATE" = "terminated" ]; then
+    echo "Error: Source instance $SOURCE_INSTANCE_ID is terminated. Cannot create snapshot from terminated instance."
+    echo "The root volume may have been deleted on termination."
+    exit 1
+fi
+
 echo "=== Creating volume snapshot in source region ==="
 
 # Get the root volume ID of the source instance
