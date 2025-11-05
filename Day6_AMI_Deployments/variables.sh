@@ -15,11 +15,11 @@ COPIED_AMI_NAME="Custom-WebServer-AMI-Copied-$(date +%Y%m%d-%H%M%S)"
 
 # AMI IDs (will be set by scripts)
 SOURCE_AMI_ID="ami-05c04457bf7f9aab6"
-COPIED_AMI_ID=""
+COPIED_AMI_ID="ami-0f60b76ff2a9b9457"
 
 # Instance IDs (will be set by scripts)
 SOURCE_INSTANCE_ID="i-0062e0055257ae717"
-TARGET_INSTANCE_ID=""
+TARGET_INSTANCE_ID="i-0d1d92179b897b4e1"
 
 # Volume and Snapshot Configuration
 VOLUME_SIZE="10"  # GB
